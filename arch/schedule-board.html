@@ -529,6 +529,20 @@
   #key-banner { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9000; background: rgba(40,32,10,.92); border-top: 1px solid #ffd166; color: #ffd166; padding: 10px 16px; font-size: .9rem; text-align: center; }
   #key-banner small { color: #e8eef8; opacity: .85; margin-left: 8px; }
   @media (max-width: 600px) { .kg-card { padding: 28px 20px; } .kg-card h1 { font-size: 1.3rem; } #key-banner small { display: block; margin: 2px 0 0; } #key-banner { bottom: 84px; left: 8px; right: 8px; border: 1px solid #ffd166; border-radius: 10px; } }
+  /* 6桁の一時登録コード（v1.15.0）。テレビ内蔵ブラウザはボタンを押せないため、入力欄だけで完結させる */
+  .kg-code { margin: 0 0 18px; }
+  .kg-code label { display: block; font-size: .85rem; color: #9fb0cc; margin-bottom: 8px; letter-spacing: .04em; }
+  #pair-code-input { width: 100%; max-width: 320px; background: #0a0e17; border: 2px solid #ff7b1a; color: #fff; border-radius: 14px; padding: 14px 10px; font-size: 2.2rem; font-weight: 700; letter-spacing: .5em; text-indent: .5em; text-align: center; font-variant-numeric: tabular-nums; font-family: "SF Mono", Menlo, Consolas, monospace; }
+  #pair-code-input:focus { outline: 3px solid rgba(255,123,26,.45); outline-offset: 2px; }
+  #pair-code-input::placeholder { color: #33415c; }
+  .kg-msg { min-height: 1.4em; font-size: .9rem; margin: 10px 0 0; color: #9fb0cc; }
+  .kg-msg.err { color: #ff8a8a; } .kg-msg.ok { color: #6ee7a8; font-weight: 700; }
+  .kg-badge { flex: 0 0 auto; align-self: flex-start; margin-top: 2px; padding: 1px 8px; border-radius: 99px; font-size: .72rem; font-weight: 700; background: rgba(255,123,26,.15); color: #ffb27a; border: 1px solid rgba(255,123,26,.4); white-space: nowrap; }
+  .kg-later { display: block; margin: 16px auto 0; background: none; border: 0; color: #6b7a99; font-size: .85rem; text-decoration: underline; cursor: pointer; }
+  .pair-issue .pair-code-big { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 2.6rem; font-weight: 700; letter-spacing: .35em; text-indent: .35em; text-align: center; color: var(--text, #e8eef8); margin: 14px 0 4px; font-variant-numeric: tabular-nums; }
+  .pair-issue .pair-code-timer { text-align: center; font-size: .85rem; color: var(--text-dim, #6b7a99); }
+  .pair-issue .pair-code-timer.expired { color: #ff8a8a; }
+  @media (max-width: 600px) { .kg-steps p { flex-direction: column; gap: 4px; } #pair-code-input { font-size: 1.9rem; } }
 </style>
 </head>
 <body>
@@ -765,6 +779,16 @@
     </div>
     <button class="submit-btn" id="staff-submit-btn" onclick="submitStaff()">従業員を登録する</button>
     <div class="hint-text">※ここで登録した氏名は、行動予定・ご依頼の担当者選択などで選べるようになります</div>
+
+    <div class="form-section pair-issue" style="margin-top:24px;">
+      <div class="form-section-title">他の端末を登録（テレビ・パソコン）</div>
+      <div class="hint-text">QRコードを読み取れない端末の登録に使います。押すと6桁の数字が出るので、10分以内に、登録したい端末の画面に入力してください。1回使うと無効になります。</div>
+      <div id="pair-issue-result" hidden>
+        <div class="pair-code-big" id="pair-code-show"></div>
+        <div class="pair-code-timer" id="pair-code-timer"></div>
+      </div>
+    </div>
+    <button class="submit-btn" id="pair-issue-btn" onclick="issuePairCode()">登録コードを発行</button>
   </div>
 </div>
 
@@ -1046,7 +1070,8 @@ async function gasGet() {
     if (json.error === 'unauthorized') showKeyGate();
     return false;
   }
-  hideKeyGate();
+  // 登録期間中（旧方式で取得できた）も、未登録の端末には登録画面を出す（v1.15.0）。「あとで」を押した端末はこのタブを閉じるまで出さない
+  if (getCompanyKey() || isKeyGateDismissed()) hideKeyGate(); else showKeyGate(true);
   updateKeyBanner();
   if (json.schedules) saveSchedule(json.schedules);
   if (json.requests)  saveRequest(json.requests);
@@ -1065,8 +1090,99 @@ async function gasPost(body) {
 // ============================================================
 //  共通キー：「共通キーが必要です」画面と、移行期間中のお知らせ帯
 // ============================================================
-function showKeyGate() { const g = document.getElementById('key-gate'); if (g) g.hidden = false; }
+// legacyOk=true：登録期間中（旧方式でも使える）なので「あとで登録する」を出す。false：キーが必須（拒否された）
+function showKeyGate(legacyOk) {
+  const g = document.getElementById('key-gate'); if (!g) return;
+  const later = document.getElementById('key-gate-later');
+  if (later) later.hidden = !legacyOk;
+  if (!g.hidden) return; // 表示中の自動更新では入力中の内容・フォーカスを動かさない
+  g.hidden = false;
+  // テレビ・パソコンは入力欄を最初から選んだ状態にする（リモコンで数字を打つだけで済むように）。
+  // スマホはQRで登録するので、キーボードが勝手に開かないようにフォーカスしない
+  const touchPhone = (navigator.maxTouchPoints || 0) > 0 && Math.min(screen.width, screen.height) < 900;
+  if (!touchPhone) setTimeout(() => { const i = document.getElementById('pair-code-input'); if (i) i.focus(); }, 50);
+}
 function hideKeyGate() { const g = document.getElementById('key-gate'); if (g) g.hidden = true; }
+const KEYGATE_LATER = 'arch_keygate_later';
+function isKeyGateDismissed() { try { return sessionStorage.getItem(KEYGATE_LATER) === '1'; } catch (e) { return false; } }
+function dismissKeyGate() { try { sessionStorage.setItem(KEYGATE_LATER, '1'); } catch (e) {} hideKeyGate(); }
+
+// ===== 6桁の一時登録コード：未登録の端末で入力 → 共通キーを受け取って保存 =====
+let pairRedeeming = false;
+function setPairMsg(text, kind) {
+  const m = document.getElementById('pair-code-msg'); if (!m) return;
+  m.textContent = text; m.className = 'kg-msg' + (kind ? ' ' + kind : '');
+}
+async function submitPairCode(code) {
+  if (pairRedeeming) return;
+  pairRedeeming = true;
+  const input = document.getElementById('pair-code-input');
+  setPairMsg('確認しています…');
+  try {
+    const res  = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'redeemPairCode', code }) });
+    const json = await res.json();
+    if (json.ok && json.key) {
+      try { localStorage.setItem(KEY_STORE, json.key); } catch (e) {}
+      try { sessionStorage.removeItem(KEYGATE_LATER); } catch (e) {}
+      setPairMsg('登録しました。画面を切り替えます', 'ok');
+      setTimeout(() => location.reload(), 1200);
+      return;
+    }
+    if (json.error === 'too many attempts') setPairMsg('入力の誤りが続いたため、受付を止めています。10分ほどおいてから、新しいコードで試してください', 'err');
+    else setPairMsg('コードが違うか、期限が切れています。新しいコードを発行して入力してください', 'err');
+  } catch (e) {
+    setPairMsg('通信できませんでした。少しおいて、もう一度入力してください', 'err');
+  }
+  pairRedeeming = false;
+  if (input) { input.value = ''; input.focus(); }
+}
+document.addEventListener('input', (e) => {
+  if (!e.target || e.target.id !== 'pair-code-input') return;
+  const v = e.target.value.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '').slice(0, 6);
+  if (e.target.value !== v) e.target.value = v;
+  if (v.length === 6) submitPairCode(v);
+  else if (!pairRedeeming) setPairMsg(v.length ? 'あと' + (6 - v.length) + '桁' : '6桁を入れると、自動で登録されます');
+});
+
+// ===== 6桁の一時登録コード：登録済みの端末で発行（［従業員］タブ） =====
+let pairTimer = null;
+async function issuePairCode() {
+  const btn = document.getElementById('pair-issue-btn');
+  const box = document.getElementById('pair-issue-result');
+  const show = document.getElementById('pair-code-show');
+  const timer = document.getElementById('pair-code-timer');
+  clearInterval(pairTimer); // 前に発行したコードのカウントダウンが、新しい表示を上書きしないように止める
+  if (!getCompanyKey()) {
+    box.hidden = false; show.textContent = ''; timer.className = 'pair-code-timer expired';
+    timer.textContent = 'この端末はまだ登録されていません。先にQRコードで登録してください';
+    return;
+  }
+  btn.disabled = true; btn.textContent = '発行しています…';
+  try {
+    const res  = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'issuePairCode', token: getCompanyKey() }) });
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'error');
+    box.hidden = false;
+    show.textContent = json.code;
+    const until = Date.now() + (json.expiresInSec || 600) * 1000;
+    clearInterval(pairTimer);
+    const tick = () => {
+      const left = Math.max(0, Math.round((until - Date.now()) / 1000));
+      if (left === 0) {
+        clearInterval(pairTimer); show.textContent = '------';
+        timer.className = 'pair-code-timer expired'; timer.textContent = '期限が切れました。もう一度発行してください';
+        return;
+      }
+      timer.className = 'pair-code-timer';
+      timer.textContent = 'あと ' + Math.floor(left / 60) + '分' + String(left % 60).padStart(2, '0') + '秒 有効（1回だけ使えます）';
+    };
+    tick(); pairTimer = setInterval(tick, 1000);
+  } catch (e) {
+    box.hidden = false; show.textContent = ''; timer.className = 'pair-code-timer expired';
+    timer.textContent = '発行できませんでした。通信状態を確認して、もう一度押してください';
+  }
+  btn.disabled = false; btn.textContent = '登録コードを発行';
+}
 function updateKeyBanner() {
   const b = document.getElementById('key-banner');
   if (b) { b.hidden = !!getCompanyKey(); document.body.style.paddingBottom = b.hidden ? '' : '150px'; } // 登録済みなら消える。帯がボタンに重ならないよう余白を足す
@@ -1458,6 +1574,7 @@ window.addEventListener('orientationchange', () => setTimeout(renderSignage, 200
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && e.key !== 'Escape') return;
   if (document.getElementById('signage-view').style.display === 'none') return;
+  if (!document.getElementById('key-gate').hidden) return; // 登録画面の表示中は日付移動・ステータス表示をしない
   const tag = document.activeElement ? document.activeElement.tagName : '';
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
   if (e.key === 'Escape') { hideStatsOverlay(); return; }
@@ -2154,7 +2271,7 @@ async function seedInitialStaffIfEmpty() {
 //  だと10分以内はキャッシュから古い版が返ってきてしまう。クエリ文字列にバージョンを
 //  埋め込んで別URL扱いにすることでキャッシュを迂回し、確実に最新版を取得する。
 // ============================================================
-const APP_VERSION = '1.14.0';
+const APP_VERSION = '1.15.0';
 (function showVersionBadge() {
   const el = document.getElementById('version-badge');
   if (el) el.textContent = `Ver.${APP_VERSION}`;
@@ -2212,17 +2329,23 @@ setInterval(checkForUpdate, 60000);
 <div id="key-gate" hidden>
   <div class="kg-card">
     <div class="kg-lock"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ff7b1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
-    <h1>共通キーが必要です</h1>
-    <p class="kg-sub">行動予定表は、社内の方だけが使える画面です</p>
+    <h1>この端末の登録</h1>
+    <p class="kg-sub">行動予定表は、登録した社内の端末だけで使えるようになりました</p>
+    <div class="kg-code">
+      <label for="pair-code-input">登録コード（6桁の数字）</label>
+      <input id="pair-code-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="000000" aria-describedby="pair-code-msg">
+      <p id="pair-code-msg" class="kg-msg" role="status">6桁を入れると、自動で登録されます</p>
+    </div>
     <div class="kg-steps">
-      <p><span class="kg-num">1</span><span>配布された<b>「登録用のQRコード」</b>を、スマホのカメラで読み取ってください。</span></p>
-      <p><span class="kg-num">2</span><span>読み取ると、自動で登録されて、いつもの画面が開きます。</span></p>
+      <p><span class="kg-badge">スマホ</span><span>配布された<b>「登録用QRコード」</b>を、カメラで読み取ってください。上の欄は使いません。</span></p>
+      <p><span class="kg-badge">テレビ・パソコン</span><span>登録済みの端末で［＋ 予定を登録］→［従業員］→<b>「登録コードを発行」</b>を押すと、6桁の数字が出ます。10分以内に上の欄へ入力してください。</span></p>
     </div>
     <details>
       <summary>QRコードが読み取れないとき（キーを直接入力する）</summary>
       <div class="kg-entry"><input id="key-gate-input" placeholder="共通キーを貼り付け" aria-label="共通キー" autocomplete="off"><button type="button" onclick="submitManualKey()">登録</button></div>
       <p id="key-gate-err" hidden>キーの形式が正しくありません。もう一度確認してください。</p>
     </details>
+    <button type="button" id="key-gate-later" class="kg-later" onclick="dismissKeyGate()" hidden>あとで登録する（登録期間中のみ）</button>
   </div>
 </div>
 <div id="key-banner" hidden>⚠ 共通キー未登録（旧方式で動作中）<small>登録用のQRコードを読み取ってください</small></div>
