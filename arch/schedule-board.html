@@ -842,6 +842,18 @@ const LEGACY_TOKEN = 'arch-2026-x7kP9mQ2vL';
 })();
 function getCompanyKey() { try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; } }
 function getToken()      { return getCompanyKey() || LEGACY_TOKEN; }
+// 端末ID：旧方式で開いている端末が残っていないかを数えるためだけのランダムな番号（v1.15.0）。氏名などとは結びつけない
+function getDeviceId() {
+  try {
+    let id = localStorage.getItem('arch_device_id');
+    if (!id) {
+      const a = new Uint8Array(4); crypto.getRandomValues(a);
+      id = Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('arch_device_id', id);
+    }
+    return id;
+  } catch (e) { return 'nostore'; }
+}
 const USE_GAS   = GAS_URL.startsWith('https://');
 
 const STORAGE_SCHEDULE = 'arch_schedule_v1';
@@ -1063,7 +1075,7 @@ function checkDayReset() {
 //  GAS API
 // ============================================================
 async function gasGet() {
-  const res  = await fetch(`${GAS_URL}?action=get&token=${encodeURIComponent(getToken())}`);
+  const res  = await fetch(`${GAS_URL}?action=get&token=${encodeURIComponent(getToken())}&dev=${encodeURIComponent(getDeviceId())}`);
   const json = await res.json();
   if (json.error) {
     console.warn('GAS error:', json.error);
@@ -1083,7 +1095,7 @@ async function gasGet() {
 }
 async function gasPost(body) {
   try {
-    await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ ...body, token: getToken() }) });
+    await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ ...body, token: getToken(), dev: getDeviceId() }) });
   } catch (e) { console.warn('GAS post失敗:', e); }
 }
 
