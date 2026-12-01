@@ -543,6 +543,58 @@
   .pair-issue .pair-code-timer { text-align: center; font-size: .85rem; color: var(--text-dim, #6b7a99); }
   .pair-issue .pair-code-timer.expired { color: #ff8a8a; }
   @media (max-width: 600px) { .kg-steps p { flex-direction: column; gap: 4px; } #pair-code-input { font-size: 1.9rem; } }
+  /* ===== 画面の動き（v1.16.0）：スマホ・パソコンで操作する画面だけ。テレビの自動表示には使わない ===== */
+  :root { --mv-fast: .22s; --mv-mid: .28s; --mv-ease: cubic-bezier(.2,.8,.2,1); }
+  /* 01 プッシュ遷移：入力画面は右から入り、戻ると予定表が左から戻る */
+  @keyframes mvPushIn  { from { transform: translateX(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes mvPushBack { from { transform: translateX(-12%); opacity: .4; } to { transform: none; opacity: 1; } }
+  .mv-push-in  { animation: mvPushIn var(--mv-mid) var(--mv-ease) both; }
+  .mv-push-back { animation: mvPushBack var(--mv-mid) var(--mv-ease) both; }
+  /* 04 タブ切り替え：下線が滑り、中身が横に送られる */
+  .input-tabs { position: relative; }
+  .input-tabs .tab-btn.active { border-bottom-color: transparent; }
+  .tab-ink { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; background: var(--accent); border-radius: 2px;
+    transition: transform var(--mv-mid) var(--mv-ease), width var(--mv-mid) var(--mv-ease); pointer-events: none; }
+  .tab-ink.no-anim { transition: none; }
+  @keyframes mvTabFromRight { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes mvTabFromLeft  { from { transform: translateX(-28px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .mv-tab-r { animation: mvTabFromRight var(--mv-mid) var(--mv-ease) both; }
+  .mv-tab-l { animation: mvTabFromLeft var(--mv-mid) var(--mv-ease) both; }
+  /* 03＋09 日付の移動：スワイプ・矢印の向きに合わせて、ふわっと横から重ねる */
+  @keyframes mvDayNext { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes mvDayPrev { from { transform: translateX(-32px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .mv-day-next { animation: mvDayNext var(--mv-mid) var(--mv-ease) both; }
+  .mv-day-prev { animation: mvDayPrev var(--mv-mid) var(--mv-ease) both; }
+  /* 06 ズーム遷移・12 ダイアログ：背景は暗くフェード */
+  @keyframes mvFadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .row-detail-overlay.show, .detail-overlay.show, .ask-overlay.show { animation: mvFadeIn var(--mv-fast) ease both; }
+  /* 12 ダイアログ：削除などの確認を画面中央に */
+  .ask-overlay { display: none; position: fixed; inset: 0; z-index: 500; background: rgba(5,8,14,.72); align-items: center; justify-content: center; padding: 24px; }
+  .ask-overlay.show { display: flex; }
+  .ask-card { width: 100%; max-width: 380px; background: var(--surface2); border: 1px solid var(--border); border-radius: 16px; padding: 22px 20px 18px; box-shadow: 0 18px 50px rgba(0,0,0,.5); }
+  @keyframes mvAskIn { from { transform: scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+  .ask-overlay.show .ask-card { animation: mvAskIn var(--mv-fast) var(--mv-ease) both; }
+  .ask-title { font-size: 1.1rem; font-weight: 700; margin: 0 0 8px; }
+  .ask-msg { font-size: .95rem; line-height: 1.6; color: var(--text-dim); margin: 0 0 18px; white-space: pre-wrap; word-break: break-word; }
+  .ask-actions { display: flex; gap: 10px; }
+  .ask-actions button { flex: 1; padding: 12px; border-radius: 10px; font-family: var(--font-main); font-size: 1rem; font-weight: 700; cursor: pointer; }
+  .ask-cancel { background: none; border: 1px solid var(--border); color: var(--text); }
+  .ask-ok { background: #e5484d; border: 1px solid #e5484d; color: #fff; }
+  .ask-actions button:focus-visible { outline: 3px solid rgba(255,123,26,.6); outline-offset: 2px; }
+  /* 13 並び替え：従業員の行を長押しで持ち上げて入れ替える */
+  .drag-handle { flex-shrink: 0; width: 28px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--text-dim); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border-radius: 6px; font-size: 1.05rem; letter-spacing: -2px; }
+  .drag-handle:hover { background: rgba(255,255,255,.05); color: var(--text); }
+  .list-row.staff-row { position: relative; background: var(--surface); }
+  .list-row.staff-row.mv-shift { transition: transform .18s var(--mv-ease); }
+  .list-row.staff-row.lifting { z-index: 5; transform-origin: center; box-shadow: 0 10px 28px rgba(0,0,0,.45); border-radius: 10px; background: var(--surface2); outline: 1px solid var(--accent); }
+  .list-row.staff-row.lifting .drag-handle { cursor: grabbing; color: var(--accent); }
+  .reorder-hint { font-size: .75rem; color: var(--text-dim); margin: 6px 0 0; }
+  /* 端末の「視差効果を減らす」設定では、動きを止める */
+  @media (prefers-reduced-motion: reduce) {
+    .mv-push-in, .mv-push-back, .mv-tab-r, .mv-tab-l, .mv-day-next, .mv-day-prev,
+    .row-detail-overlay.show, .detail-overlay.show, .ask-overlay.show, .ask-overlay.show .ask-card { animation: none !important; }
+    .tab-ink, .list-row.staff-row.mv-shift { transition: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -631,6 +683,7 @@
     <button class="tab-btn" data-tab="request" onclick="switchTab('request')">ご依頼</button>
     <button class="tab-btn" data-tab="info" onclick="switchTab('info')">お知らせ</button>
     <button class="tab-btn" data-tab="master" onclick="switchTab('master')">従業員</button>
+    <span class="tab-ink" aria-hidden="true"></span>
   </div>
 
   <!-- 行動予定タブ -->
@@ -793,6 +846,16 @@
 </div>
 
 <div class="toast" id="toast">登録しました</div>
+<div class="ask-overlay" id="ask-overlay" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+  <div class="ask-card">
+    <p class="ask-title" id="ask-title"></p>
+    <p class="ask-msg" id="ask-msg"></p>
+    <div class="ask-actions">
+      <button type="button" class="ask-cancel" id="ask-cancel">キャンセル</button>
+      <button type="button" class="ask-ok" id="ask-ok">削除する</button>
+    </div>
+  </div>
+</div>
 
 <div class="row-detail-overlay" id="row-detail-overlay" onclick="hideRowDetail()">
   <div class="row-detail-card" onclick="event.stopPropagation()">
@@ -1011,9 +1074,11 @@ function showRowDetail(r) {
   document.getElementById('rd-start').textContent = r.start || '－';
   document.getElementById('rd-return').textContent = r.ret || '－';
   document.getElementById('row-detail-overlay').classList.add('show');
+  mvZoomIn(document.querySelector('#row-detail-overlay .row-detail-card'));
 }
 function hideRowDetail() {
-  document.getElementById('row-detail-overlay').classList.remove('show');
+  const ov = document.getElementById('row-detail-overlay');
+  mvZoomOut(ov, ov.querySelector('.row-detail-card'), () => ov.classList.remove('show'));
 }
 
 // スマホ縦画面で、ご依頼・お知らせが省略されて見えない項目をタップした時に全文を表示する
@@ -1022,9 +1087,11 @@ function showDetailPopup(title, fields) {
   document.getElementById('dp-fields').innerHTML = fields.map(f => `
     <div class="detail-field">${f.label ? `<span class="detail-label">${escHtml(f.label)}</span>` : ''}${f.html != null ? f.html : escHtml(f.value || '－')}</div>`).join('');
   document.getElementById('detail-overlay').classList.add('show');
+  mvZoomIn(document.querySelector('#detail-overlay .detail-card'));
 }
 function hideDetailPopup() {
-  document.getElementById('detail-overlay').classList.remove('show');
+  const ov = document.getElementById('detail-overlay');
+  mvZoomOut(ov, ov.querySelector('.detail-card'), () => ov.classList.remove('show'));
 }
 function showRequestDetail(id) {
   const r = loadRequest().find(x => x.id === id);
@@ -1604,6 +1671,8 @@ function navigateDay(diff) {
   if (d < -NAV_RANGE || d > NAV_RANGE) return;
   viewDateStr = d === 0 ? null : next;
   renderSignage();
+  // スワイプ・矢印の向きに合わせて、新しい日の予定を横からふわっと重ねる
+  mvPlay(document.querySelector('.signage-main'), diff > 0 ? 'mv-day-next' : 'mv-day-prev');
 }
 function updateNavUI() {
   const d = dayDiff(getViewDateStr());
@@ -1633,10 +1702,157 @@ function updateNavUI() {
 </script>
 <script>
 // ============================================================
+//  画面の動き（v1.16.0）
+//  スマホ・パソコンで操作したときだけ動かす。テレビの自動更新・自動表示では動かさない。
+//  端末の「視差効果を減らす」設定がオンなら動かさない（CSS側で止める）。
+// ============================================================
+function mvPlay(el, cls) {
+  if (!el) return;
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  el.addEventListener('animationend', () => el.classList.remove(cls), { once: true });
+}
+function mvReduced() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+
+// 06 ズーム遷移：タップした場所から詳細カードを広げる
+let mvTapPoint = null;
+document.addEventListener('pointerdown', e => { mvTapPoint = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+function mvZoomIn(card) {
+  if (!card || !card.animate || mvReduced()) return;
+  const p = mvTapPoint && Date.now() - mvTapPoint.t < 1500 ? mvTapPoint : null;
+  const r = card.getBoundingClientRect();
+  const dx = p ? p.x - (r.left + r.width / 2) : 0, dy = p ? p.y - (r.top + r.height / 2) : 0;
+  card.animate([{ transform: `translate(${dx}px, ${dy}px) scale(.3)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+    { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
+function mvZoomOut(overlay, card, done) {
+  if (!overlay.classList.contains('show')) return;
+  if (!card || !card.animate || mvReduced()) { done(); return; }
+  const a = card.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.92)', opacity: 0 }], { duration: 150, easing: 'ease-in', fill: 'forwards' });
+  overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' });
+  a.onfinish = () => { done(); card.getAnimations().forEach(x => x.cancel()); overlay.getAnimations().forEach(x => x.cancel()); };
+}
+
+// 12 ダイアログ：削除の確認を画面中央に出す。最初は「キャンセル」を選んだ状態（誤操作防止）
+function askConfirm(title, message, okLabel) {
+  return new Promise(resolve => {
+    const ov = document.getElementById('ask-overlay');
+    const ok = document.getElementById('ask-ok'), cancel = document.getElementById('ask-cancel');
+    document.getElementById('ask-title').textContent = title;
+    document.getElementById('ask-msg').textContent = message;
+    ok.textContent = okLabel || '削除する';
+    const prevFocus = document.activeElement;
+    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } };
+    function finish(v) {
+      ov.classList.remove('show');
+      ok.onclick = cancel.onclick = ov.onclick = null;
+      document.removeEventListener('keydown', onKey, true);
+      if (prevFocus && prevFocus.focus) try { prevFocus.focus(); } catch (e) {}
+      resolve(v);
+    }
+    ok.onclick = () => finish(true);
+    cancel.onclick = () => finish(false);
+    ov.onclick = e => { if (e.target === ov) finish(false); };
+    document.addEventListener('keydown', onKey, true);
+    ov.classList.add('show');
+    setTimeout(() => cancel.focus(), 30);
+  });
+}
+
+// 04 タブ切り替え：下線の位置を、選ばれているタブに合わせる
+function moveTabInk(instant) {
+  const ink = document.querySelector('.tab-ink'), btn = document.querySelector('.tab-btn.active');
+  if (!ink || !btn || !btn.offsetWidth) return;
+  ink.classList.toggle('no-anim', !!instant);
+  ink.style.width = btn.offsetWidth + 'px';
+  ink.style.transform = `translateX(${btn.offsetLeft}px)`;
+}
+window.addEventListener('resize', () => moveTabInk(true));
+
+// 13 並び替え：従業員の行の「⋮⋮」を長押しして持ち上げ、上下に動かして離すと表示順を入れ替える
+(function setupStaffReorder() {
+  const HOLD_MS = 280;
+  let st = null;
+  function resetRows() {
+    if (!st || !st.siblings) return;
+    st.siblings.forEach(el => { el.style.transform = ''; el.classList.remove('mv-shift', 'lifting'); });
+  }
+  function lift() {
+    if (!st) return;
+    const row = st.row;
+    const siblings = Array.from(document.querySelectorAll('.staff-row[data-floor="' + row.dataset.floor + '"]'));
+    st.siblings = siblings; st.from = siblings.indexOf(row); st.to = st.from;
+    st.rects = siblings.map(el => el.getBoundingClientRect());
+    st.lifted = true;
+    row.classList.add('lifting');
+    siblings.forEach(el => { if (el !== row) el.classList.add('mv-shift'); });
+    row.style.transform = 'scale(1.02)';
+    try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
+  }
+  document.addEventListener('pointerdown', e => {
+    const h = e.target.closest && e.target.closest('.drag-handle');
+    if (!h) return;
+    const row = h.closest('.staff-row');
+    if (!row) return;
+    e.preventDefault();
+    st = { row, pid: e.pointerId, startY: e.clientY, lifted: false };
+    st.timer = setTimeout(lift, e.pointerType === 'mouse' ? 0 : HOLD_MS);
+    try { h.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  document.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.pid) return;
+    const dy = e.clientY - st.startY;
+    if (!st.lifted) { if (Math.abs(dy) > 10) { clearTimeout(st.timer); st = null; } return; } // 長押しの前に動いたら並び替えにしない
+    e.preventDefault();
+    st.row.style.transform = `translateY(${dy}px) scale(1.02)`;
+    const fr = st.rects[st.from], centerY = fr.top + fr.height / 2 + dy;
+    let to = st.from;
+    st.rects.forEach((r, i) => {
+      const mid = r.top + r.height / 2;
+      if (i > st.from && centerY > mid) to = Math.max(to, i);
+      if (i < st.from && centerY < mid) to = Math.min(to, i);
+    });
+    st.to = to;
+    st.siblings.forEach((el, i) => {
+      if (i === st.from) return;
+      let shift = 0;
+      if (st.from < to && i > st.from && i <= to) shift = -fr.height;
+      if (st.from > to && i < st.from && i >= to) shift = fr.height;
+      el.style.transform = shift ? `translateY(${shift}px)` : '';
+    });
+  }, { passive: false });
+  document.addEventListener('pointerup', e => {
+    if (!st || e.pointerId !== st.pid) return;
+    clearTimeout(st.timer);
+    if (!st.lifted) { st = null; return; }
+    const { siblings, from, to, row } = st;
+    resetRows(); st = null;
+    if (from === to) return;
+    const ids = siblings.map(el => el.dataset.staffId);
+    const moved = ids.splice(from, 1)[0];
+    ids.splice(to, 0, moved);
+    saveStaffOrder(row.dataset.floor, ids);
+  });
+  document.addEventListener('pointercancel', () => { if (st) { clearTimeout(st.timer); resetRows(); st = null; } });
+})();
+function saveStaffOrder(floor, ids) {
+  const updates = ids.map((id, i) => ({ id, order: i + 1 }));
+  const map = {}; updates.forEach(u => { map[u.id] = u.order; });
+  saveStaff(loadStaff().map(s => map[s.id] !== undefined ? { ...s, order: map[s.id] } : s));
+  renderStaffEntries();
+  if (typeof renderSignage === 'function') renderSignage();
+  if (USE_GAS) gasPost({ action: 'bulkUpdateStaffOrder', updates });
+  showToast(floor + 'の表示順を入れ替えました');
+}
+</script>
+<script>
+// ============================================================
 //  画面遷移
 // ============================================================
 function showSignage() {
+  // 入力画面・プロフィール画面から戻るときだけ、予定表を左から戻す（起動時は動かさない）
+  const fromSub = document.getElementById('input-view').style.display === 'block' || document.getElementById('profile-view').style.display === 'block';
   document.getElementById('signage-view').style.display = 'flex';
+  if (fromSub) mvPlay(document.getElementById('signage-view'), 'mv-push-back');
   document.getElementById('input-view').style.display = 'none';
   document.getElementById('profile-view').style.display = 'none';
   viewDateStr = null;
@@ -1662,7 +1878,8 @@ function openInput() {
   document.getElementById('signage-view').style.display = 'none';
   document.getElementById('input-view').style.display = 'block';
   document.getElementById('profile-view').style.display = 'none';
-  switchTab(activeTab);
+  mvPlay(document.getElementById('input-view'), 'mv-push-in');
+  switchTab(activeTab, true);
 }
 
 function showProfile() {
@@ -1675,6 +1892,7 @@ function showProfile() {
   document.getElementById('signage-view').style.display = 'none';
   document.getElementById('input-view').style.display = 'none';
   document.getElementById('profile-view').style.display = 'block';
+  mvPlay(document.getElementById('profile-view'), 'mv-push-in');
 }
 
 document.getElementById('profile-floor').addEventListener('change', (e) => {
@@ -1700,11 +1918,17 @@ function saveProfile() {
 // ============================================================
 //  タブ切り替え
 // ============================================================
-function switchTab(tab) {
+function switchTab(tab, instant) {
+  const order = ['schedule', 'request', 'info', 'master'];
+  const prev = activeTab;
   activeTab = tab;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-  document.getElementById('tab-' + tab).classList.add('active');
+  const panel = document.getElementById('tab-' + tab);
+  panel.classList.add('active');
+  // 右のタブへ移るときは右から、左のタブへ戻るときは左から中身を送る
+  if (!instant && prev !== tab) mvPlay(panel, order.indexOf(tab) > order.indexOf(prev) ? 'mv-tab-r' : 'mv-tab-l');
+  moveTabInk(instant);
 }
 </script>
 <script>
@@ -1884,8 +2108,7 @@ function deleteSchedule(id) {
 function confirmDeleteSchedule(id) {
   const r = loadSchedule().find(x => x.id === id);
   if (!r) return;
-  if (!confirm(`「${r.dest || '行き先未入力'}」の予定を削除しますか？\n削除すると一覧から消え、元に戻せません。`)) return;
-  deleteSchedule(id);
+  askConfirm('この予定を削除しますか？', `「${r.dest || '行き先未入力'}」\n削除すると一覧から消え、元に戻せません。`).then(ok => { if (ok) deleteSchedule(id); });
 }
 </script>
 <script>
@@ -2028,8 +2251,7 @@ function deleteRequest(id) {
 function confirmDeleteRequest(id) {
   const r = loadRequest().find(x => x.id === id);
   if (!r) return;
-  if (!confirm(`「${r.client}」のご依頼を削除しますか？\n削除すると一覧から消え、元に戻せません。`)) return;
-  deleteRequest(id);
+  askConfirm('このご依頼を削除しますか？', `「${r.client}」\n削除すると一覧から消え、元に戻せません。`).then(ok => { if (ok) deleteRequest(id); });
 }
 </script>
 <script>
@@ -2102,8 +2324,7 @@ function deleteInfo(id) {
 function confirmDeleteInfo(id) {
   const r = loadInfo().find(x => x.id === id);
   if (!r) return;
-  if (!confirm(`このお知らせを削除しますか？\n「${r.text}」\n削除すると一覧から消え、元に戻せません。`)) return;
-  deleteInfo(id);
+  askConfirm('このお知らせを削除しますか？', `「${r.text}」\n削除すると一覧から消え、元に戻せません。`).then(ok => { if (ok) deleteInfo(id); });
 }
 </script>
 <script>
@@ -2128,13 +2349,15 @@ function renderStaffEntries() {
     if (members.length === 0) return;
     html += `<div class="staff-floor-group-label">${floor}</div>`;
     html += members.map(s => `
-      <div class="list-row${editStaffId===s.id?' editing':''}">
+      <div class="list-row staff-row${editStaffId===s.id?' editing':''}" data-staff-id="${escHtml(s.id)}" data-floor="${floor}">
+        <span class="drag-handle" title="長押しして上下に動かすと並び替え" aria-label="並び替え">⋮⋮</span>
         <span class="staff-order-badge">${escHtml(String(s.order))}</span>
         <span class="entry-dest">${escHtml(s.last)} ${escHtml(s.first||'')}</span>
         <button class="icon-btn${editStaffId===s.id?' active-edit':''}" onclick="startEditStaff('${safeId(s.id)}')">✎</button>
         <button class="icon-btn del" onclick="confirmDeleteStaff('${safeId(s.id)}')">✕</button>
       </div>`).join('');
   });
+  html += '<p class="reorder-hint">⋮⋮ を長押しして上下に動かすと、同じフロアの中で表示順を入れ替えられます</p>';
   list.innerHTML = html;
 }
 
@@ -2246,8 +2469,7 @@ function confirmDeleteStaff(id) {
   const s = loadStaff().find(x => x.id === id);
   if (!s) return;
   const name = `${s.last} ${s.first || ''}`.trim();
-  if (!confirm(`「${name}」を従業員一覧から削除しますか？\n削除すると元に戻せません。`)) return;
-  deleteStaff(id);
+  askConfirm('従業員一覧から削除しますか？', `「${name}」\n削除すると元に戻せません。`).then(ok => { if (ok) deleteStaff(id); });
 }
 
 // ============================================================
@@ -2283,7 +2505,7 @@ async function seedInitialStaffIfEmpty() {
 //  だと10分以内はキャッシュから古い版が返ってきてしまう。クエリ文字列にバージョンを
 //  埋め込んで別URL扱いにすることでキャッシュを迂回し、確実に最新版を取得する。
 // ============================================================
-const APP_VERSION = '1.15.0';
+const APP_VERSION = '1.16.0';
 (function showVersionBadge() {
   const el = document.getElementById('version-badge');
   if (el) el.textContent = `Ver.${APP_VERSION}`;
