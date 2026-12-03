@@ -892,19 +892,18 @@
 // ============================================================
 const GAS_URL   = 'https://script.google.com/macros/s/AKfycbxgTHRD8AVsHCtH84H1_wzjbJ2gVhgviQpaYxQpmSqmSe4LSMEvfN3rAIb3CrhOi6V_/exec';
 // 会社共通キー：端末ごとに localStorage に保存（登録用QRコード/URLの「#key=…」から自動登録）。
-// 登録前の端末は、移行期間中だけ旧方式（LEGACY_TOKEN）で動かす。全端末の登録後に LEGACY_TOKEN を削除する。
+// 旧方式（ページに載せていた共有トークン）は2026-12に停止。キーが登録されていない端末は「この端末の登録」画面になる。
 const KEY_STORE    = 'arch_company_key';
-const LEGACY_TOKEN = 'arch-2026-x7kP9mQ2vL';
 (function absorbKeyFromUrl() {
   try {
     const m = /(?:^#|&)key=([A-Za-z0-9_-]{16,128})/.exec(location.hash);
     if (!m) return;
     localStorage.setItem(KEY_STORE, m[1]);
     history.replaceState(null, '', location.pathname + location.search); // キーをアドレス欄から消す
-  } catch (e) { /* 保存できない環境では旧方式のまま動く */ }
+  } catch (e) { /* 保存できない環境では登録できない（登録画面のまま） */ }
 })();
 function getCompanyKey() { try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; } }
-function getToken()      { return getCompanyKey() || LEGACY_TOKEN; }
+function getToken()      { return getCompanyKey(); }
 // 端末ID：旧方式で開いている端末が残っていないかを数えるためだけのランダムな番号（v1.15.0）。氏名などとは結びつけない
 function getDeviceId() {
   try {
@@ -1141,16 +1140,26 @@ function checkDayReset() {
 // ============================================================
 //  GAS API
 // ============================================================
+// 未登録・キーが無効のときは、以前に保存した予定などの表示用データもこの端末から消す（v1.17.0）
+function clearCachedData() {
+  [STORAGE_SCHEDULE, STORAGE_REQUEST, STORAGE_INFO, STORAGE_STAFF, STORAGE_TRIVIA].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+}
 async function gasGet() {
+  if (!getCompanyKey()) {
+    clearCachedData();
+    // 起動直後は登録画面の部品がまだ読み込まれていないので、読み込み後に出す
+    if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
+    showKeyGate(false);
+    return false;
+  }
   const res  = await fetch(`${GAS_URL}?action=get&token=${encodeURIComponent(getToken())}&dev=${encodeURIComponent(getDeviceId())}`);
   const json = await res.json();
   if (json.error) {
     console.warn('GAS error:', json.error);
-    if (json.error === 'unauthorized') showKeyGate();
+    if (json.error === 'unauthorized') { clearCachedData(); showKeyGate(false); }
     return false;
   }
-  // 登録期間中（旧方式で取得できた）も、未登録の端末には登録画面を出す（v1.15.0）。「あとで」を押した端末はこのタブを閉じるまで出さない
-  if (getCompanyKey() || isKeyGateDismissed()) hideKeyGate(); else showKeyGate(true);
+  hideKeyGate();
   updateKeyBanner();
   if (json.schedules) saveSchedule(json.schedules);
   if (json.requests)  saveRequest(json.requests);
@@ -1161,6 +1170,7 @@ async function gasGet() {
   return true;
 }
 async function gasPost(body) {
+  if (!getCompanyKey()) return;
   try {
     await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ ...body, token: getToken(), dev: getDeviceId() }) });
   } catch (e) { console.warn('GAS post失敗:', e); }
@@ -2505,7 +2515,7 @@ async function seedInitialStaffIfEmpty() {
 //  だと10分以内はキャッシュから古い版が返ってきてしまう。クエリ文字列にバージョンを
 //  埋め込んで別URL扱いにすることでキャッシュを迂回し、確実に最新版を取得する。
 // ============================================================
-const APP_VERSION = '1.16.0';
+const APP_VERSION = '1.17.0';
 (function showVersionBadge() {
   const el = document.getElementById('version-badge');
   if (el) el.textContent = `Ver.${APP_VERSION}`;
